@@ -1,0 +1,25 @@
+{
+  "nodes": [
+    {
+      "id": 4,
+      "type": "ExampleCustom",
+      "widgets_values": ["loras/model.safetensors"]
+    },
+    {
+      "id": 1,
+      "type": "CheckpointLoaderSimple",
+      "widgets_values": ["C:/models/model.safetensors"]
+    },
+    {
+      "id": 2,
+      "type": "LoraLoader",
+      "widgets_values": ["model.safetensors", 1.0, 1.0]
+    },
+    {
+      "id": 3,
+      "type": "CLIPTextEncode",
+      "widgets_values": ["prompt text"]
+    }
+  ],
+  "links": []
+}
