@@ -120,16 +120,23 @@ class _Context:
         self.findings.append(Finding(kind, path))
 
 
-def tidy_text(text: str, options: Options | None = None) -> Report:
-    """Return tidied workflow JSON and a report that does not repeat removed text."""
+def parse_workflow(text: str) -> tuple[dict, str]:
+    """Parse workflow JSON and name its format. Errors do not include the document."""
 
-    chosen = options or Options()
     try:
         document = json.loads(text)
     except json.JSONDecodeError as exc:
         raise TidyError(f"invalid JSON at line {exc.lineno} column {exc.colno}") from exc
     if not isinstance(document, dict):
         raise TidyError("workflow must be a JSON object")
+    return document, _format_name(document)
+
+
+def tidy_text(text: str, options: Options | None = None) -> Report:
+    """Return tidied workflow JSON and a report that does not repeat removed text."""
+
+    chosen = options or Options()
+    document, _fmt = parse_workflow(text)
     ctx = _Context(options=chosen)
     try:
         tidied, fmt = _tidy_document(document, ctx)
@@ -159,16 +166,25 @@ def _dumps(value: object) -> str:
     return json.dumps(value, indent=2, ensure_ascii=False) + "\n"
 
 
-def _tidy_document(document: dict, ctx: _Context) -> tuple[object, str]:
+def _format_name(document: dict) -> str:
     if _is_ui_workflow(document):
-        return _tidy_ui(document, ctx, "$"), "ui"
+        return "ui"
     if _is_api_prompt(document):
-        return _tidy_api(document, ctx, "$"), "api"
+        return "api"
     workflow = document.get("workflow")
     prompt = document.get("prompt")
     if _is_ui_workflow(workflow) or _is_api_prompt(prompt):
-        return _tidy_wrapped(document, ctx, "$"), "wrapped"
+        return "wrapped"
     raise TidyError("not a ComfyUI workflow or API prompt")
+
+
+def _tidy_document(document: dict, ctx: _Context) -> tuple[object, str]:
+    fmt = _format_name(document)
+    if fmt == "ui":
+        return _tidy_ui(document, ctx, "$"), fmt
+    if fmt == "api":
+        return _tidy_api(document, ctx, "$"), fmt
+    return _tidy_wrapped(document, ctx, "$"), fmt
 
 
 def _is_ui_workflow(value: object) -> bool:

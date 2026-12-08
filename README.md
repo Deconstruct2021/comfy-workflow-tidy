@@ -1,6 +1,6 @@
 # comfy-workflow-tidy
 
-comfy-workflow-tidy rewrites a ComfyUI workflow JSON file so the same graph saves as the same bytes. It sorts nodes, links, and groups, drops the canvas viewport, rounds positions to whole pixels, removes links that point at missing nodes, and reduces a machine path to its file name.
+comfy-workflow-tidy rewrites a ComfyUI workflow so the same graph saves as the same bytes. It sorts nodes, links, and groups, drops the canvas viewport, rounds positions to whole pixels, removes links that point at missing nodes, and reduces a machine path to its file name. It reads a JSON file, or the `workflow` and `prompt` text chunks in a PNG.
 
 It runs locally. It does not phone home, and it has no runtime dependencies.
 
@@ -24,17 +24,40 @@ On Windows, `py -m pip install .` works the same way. After install, `comfy-tidy
 comfy-tidy examples/messy-ui.json -o tidy.json
 comfy-tidy workflow.json --check
 comfy-tidy workflow.json --share --in-place
+comfy-tidy needs examples/needs-ui.json
+comfy-tidy plate.png -o tidy.json --png-out plate-tidy.png
 ```
 
 `--check` writes nothing. It exits 1 when the file would change. `--keep-paths` leaves absolute paths alone. `--share` still reduces them.
 
-The tidied workflow goes to stdout, or to `-o`, or back to the file with `--in-place`. The summary goes to stderr. `--json` makes that summary JSON. `--quiet` drops it.
+The tidied workflow goes to stdout, or to `-o`, or back to a JSON file with `--in-place`. The summary goes to stderr. `--json` makes that summary JSON. `--quiet` drops it.
+
+`-o` refuses a path that resolves to the input. Pass `--in-place` to replace a JSON file. `--in-place` does not replace a PNG.
+
+### Needs
+
+`comfy-tidy needs` lists two things:
+
+- class types that are not in the bundled core list
+- file names referenced as a model, LoRA, VAE, upscaler, ControlNet, or any other file
+
+Names are the base name only, with the node id and the widget or input field. A directory in the workflow is not printed. `--json` and `--markdown` select the report format. The default is text.
+
+The core list is `src/comfy_workflow_tidy/core_nodes.txt`, one class name per line. Blank lines and lines that start with `#` are ignored. A trailing space is kept, because one legacy id is saved that way. The list is the class names from ComfyUI's `nodes.py` and `comfy_extras`, plus the frontend graph nodes `Reroute`, `Note`, and `MarkdownNote`. Partner API nodes and Manager packs are not listed, so a workflow that uses them shows them here. Add a line when a new built-in node should count as core.
+
+For a known loader, a positional `widgets_values` entry is named from that node's widget order (`ckpt_name`, `lora_name`, and the rest). Any other string that looks like a file name is reported as `widgets_values[0]` (or the matching index) with kind `other`. API workflows use the input field name.
+
+### PNG
+
+A PNG is read when it has a `tEXt`, `iTXt`, or `zTXt` chunk named `workflow` or `prompt`. Compressed `iTXt` and `zTXt` chunks are inflated with zlib. The tidied JSON is written the same way as a JSON file.
+
+`--png-out` writes a copy. The copy keeps the image chunks, drops the old `workflow` and `prompt` chunks, and writes those keywords back as uncompressed `iTXt` containing the tidied text. It never writes onto the input path. WebP is not supported.
 
 ### Exit codes
 
 | Code | Meaning |
 | --- | --- |
-| 0 | The workflow was tidied, or `--check` found nothing to change |
+| 0 | The workflow was tidied, `needs` printed a report, or `--check` found nothing to change |
 | 1 | `--check` found changes |
 | 64 | The command line, the file, or the JSON could not be used |
 
@@ -62,6 +85,28 @@ Share redaction is off. Pass --share to redact emails, credentials, URL userinfo
 
 The tidied workflow is `examples/tidy-ui.json`. Node 1 comes before node 3. The checkpoint widget is `model.safetensors`. The viewport and the orphan link are gone. `prompt text` is unchanged.
 
+This is the real `needs` report for `examples/needs-ui.json`. The checkpoint widget in that file is `C:/models/model.safetensors`, and the custom node points at `loras/model.safetensors`.
+
+```text
+comfy-workflow-tidy 0.1.0
+Format: ui
+
+Custom nodes: 1
+  ExampleCustom
+    node 4
+
+Files: 3
+  model
+    model.safetensors
+      node 1, ckpt_name
+  LoRA
+    model.safetensors
+      node 2, lora_name
+  other
+    model.safetensors
+      node 4, widgets_values[0]
+```
+
 ## What it changes
 
 - UI workflows (`nodes` and `links`) and API prompts (every value has `class_type`). A file that holds both under `workflow` and `prompt` is tidied as one document. A nested object with the same shape, such as a subgraph, is tidied too.
@@ -88,7 +133,7 @@ Examples, tests, and docs in this repository use generic names (`prompt text`, `
 
 ## Limitations
 
-- JSON files only. PNG and WebP metadata are not read.
+- WebP is not supported. PNG support is the `workflow` and `prompt` text chunks only.
 - Muted, bypassed, and reroute nodes stay.
 - Node ids, and the links that are still valid, are not renumbered.
 - An absolute path keeps only the final name, so a model subfolder on a drive letter is dropped. A relative subfolder is kept.
@@ -98,7 +143,6 @@ Examples, tests, and docs in this repository use generic names (`prompt text`, `
 
 ## Roadmap
 
-- Read the workflow JSON stored in a PNG
 - Optional removal of reroute nodes
 - An optional models root, so an absolute path can become a relative subfolder instead of a bare file name
 

@@ -165,6 +165,32 @@ def test_version_and_missing_args():
     assert missing.value.code == 64
 
 
+def test_output_refuses_the_input_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    source = tmp_path / "workflow.json"
+    original = json.dumps(_workflow())
+    source.write_text(original, encoding="utf-8")
+    code, _out, err = _run([str(source), "-o", str(source)])
+    assert code == 64
+    assert "--in-place" in err
+    assert source.read_text(encoding="utf-8") == original
+
+    monkeypatch.chdir(tmp_path)
+    code, _out, err = _run(["workflow.json", "-o", "./workflow.json"])
+    assert code == 64
+    assert "--in-place" in err
+    assert source.read_text(encoding="utf-8") == original
+
+
+def test_webp_is_rejected(tmp_path: Path):
+    path = tmp_path / "image.webp"
+    path.write_bytes(b"RIFF" + b"\x00\x00\x00\x00" + b"WEBP" + b"SENTINEL")
+    code, _out, err = _run([str(path)])
+    assert code == 64
+    assert "WebP is not supported" in err
+    assert "SENTINEL" not in err
+    assert path.read_bytes().endswith(b"SENTINEL")
+
+
 def test_module_version_entrypoint():
     env = dict(os.environ)
     env["PYTHONPATH"] = str(ROOT / "src")

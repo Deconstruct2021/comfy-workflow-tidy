@@ -36,6 +36,9 @@ Homepage = "https://github.com/Deconstruct2021/comfy-workflow-tidy"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+comfy_workflow_tidy = ["core_nodes.txt"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]

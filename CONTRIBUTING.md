@@ -20,6 +20,10 @@ Runtime dependencies stay empty. Tests use pytest. Do not add a network client, 
 - Node ids and links that are still valid stay as they are.
 - Array order inside `widgets_values` stays as it is. Object key order may change.
 - Widget numbers such as a cfg of `7.5` are not rounded. Positions are.
+- `needs` prints base names, node ids, and field names. It does not print a directory.
+- A PNG copy is a different path from the input. `--in-place` does not replace a PNG.
+
+The core class list is `src/comfy_workflow_tidy/core_nodes.txt`. Add one built-in class name per line when it should stop showing up as custom.
 
 ## Do not put private material in the tree
 
